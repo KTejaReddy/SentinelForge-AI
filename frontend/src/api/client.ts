@@ -12,8 +12,81 @@ import type {
 } from "../types";
 
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "";
+const IS_DEMO = import.meta.env.VITE_DEMO_MODE === "true";
+
+const DEMO_PROJECT: Project = {
+  id: 1,
+  name: "sample-vulnerable-web (Demo Fixture)",
+  created_at: "2026-11-15T10:00:00Z",
+  status: "completed",
+  file_count: 18,
+  language: "Node.js / Express",
+} as Project;
+
+const DEMO_FINDINGS: Finding[] = [
+  {
+    id: 101,
+    scan_id: 1,
+    title: "SQL Injection in /api/orders lookup (Demo Fixture)",
+    severity: "high",
+    category: "Injection",
+    tool: "semgrep",
+    file_path: "routes/orders.js",
+    line: 42,
+    status: "open",
+  } as unknown as Finding,
+  {
+    id: 102,
+    scan_id: 1,
+    title: "Missing CSRF / SameSite cookie flag on session middleware (Demo Fixture)",
+    severity: "medium",
+    category: "Session Security",
+    tool: "eslint-security",
+    file_path: "middleware/session.js",
+    line: 19,
+    status: "open",
+  } as unknown as Finding,
+];
+
+const DEMO_SCAN: ScanDetail = {
+  id: 1,
+  project_id: 1,
+  project_name: "sample-vulnerable-web (Demo Fixture)",
+  status: "completed",
+  progress: 100,
+  current_stage: "Static Demo Mode (Backend & Sandbox Disabled)",
+  created_at: "2026-11-15T10:00:00Z",
+  findings_count: DEMO_FINDINGS.length,
+  findings: DEMO_FINDINGS,
+} as unknown as ScanDetail;
+
+function demoRequest<T>(path: string, init?: RequestInit): T {
+  if (path === "/projects") return [DEMO_PROJECT] as unknown as T;
+  if (path.startsWith("/projects/")) return DEMO_PROJECT as unknown as T;
+  if (path === "/scans") return [DEMO_SCAN] as unknown as T;
+  if (path.endsWith("/findings")) return DEMO_FINDINGS as unknown as T;
+  if (path.endsWith("/attack-graph")) return { graph: [{ id: "entry", label: "HTTP /api/orders" }, { id: "sink", label: "SQLite Query Sink" }] } as unknown as T;
+  if (path.endsWith("/report")) return { mode: "static-demo", summary: "Sample deterministic report fixture — sandbox execution is disabled in GitHub Pages demo." } as unknown as T;
+  if (path.startsWith("/scans/")) return DEMO_SCAN as unknown as T;
+  if (path.startsWith("/findings/") && path.endsWith("/detail")) {
+    return { ...DEMO_FINDINGS[0], description: "Demonstration finding fixture. Live sandbox patching requires the local backend.", remediation: "Use parameterized prepared statements." } as unknown as T;
+  }
+  if (path.startsWith("/findings/")) return DEMO_FINDINGS[0] as unknown as T;
+  if (path === "/demo/list") return [{ name: "vulnerable-app", label: "Sample Vulnerable Web App (Demo Fixture)" }] as unknown as T;
+  if (path === "/demo/load") return DEMO_SCAN as unknown as T;
+  if (path === "/tools") return [{ name: "semgrep", available: false, note: "Disabled in static demo" }, { name: "osv-scanner", available: false, note: "Disabled in static demo" }] as unknown as T;
+  if (path === "/health/tools") return { ok: true, mode: "static-demo", tools: [] } as unknown as T;
+  if (path === "/settings/groq") return { configured: false, model: "llama-3.3-70b-versatile", note: "AI & sandbox execution disabled in static demo" } as unknown as T;
+  if (init?.method === "POST") {
+    throw new Error("Static demo mode: sandbox execution, uploads, and live patching require the local backend.");
+  }
+  return {} as T;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (IS_DEMO) {
+    return demoRequest<T>(path, init);
+  }
   const res = await fetch(`${BASE}/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...init,
