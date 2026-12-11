@@ -21,7 +21,7 @@ const DEMO_PROJECT: Project = {
   status: "completed",
   file_count: 18,
   language: "Node.js / Express",
-} as Project;
+} as unknown as Project;
 
 const DEMO_FINDINGS: Finding[] = [
   {
